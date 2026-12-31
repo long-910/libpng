@@ -100,6 +100,12 @@ png_write_chunk_header(png_struct *png_ptr, png_uint_32 chunk_name,
    if (png_ptr == NULL)
       return;
 
+   /* Every chunk goes through here, so check the length once for all of
+    * them; a length above 2^31-1 is not valid PNG.
+    */
+   if (length > PNG_UINT_31_MAX)
+      png_error(png_ptr, "length exceeds PNG maximum");
+
 #ifdef PNG_IO_STATE_SUPPORTED
    /* Inform the I/O callback that the chunk header is being written.
     * PNG_IO_CHUNK_HDR requires a single I/O call.
@@ -1207,10 +1213,17 @@ png_write_sPLT(png_struct *png_ptr, const png_sPLT_t *spalette)
    png_byte new_name[80];
    png_byte entrybuf[10];
    size_t entry_size = (spalette->depth == 8 ? 6 : 10);
-   size_t palette_size = entry_size * (size_t)spalette->nentries;
+   size_t palette_size;
    png_sPLT_entry *ep;
 
    png_debug(1, "in png_write_sPLT");
+
+   /* The name takes at most 80 bytes, including its terminator. */
+   if (spalette->nentries < 0 ||
+       (size_t)spalette->nentries > (PNG_UINT_31_MAX - 81) / entry_size)
+      png_error(png_ptr, "sPLT: too many entries");
+
+   palette_size = entry_size * (size_t)spalette->nentries;
 
    name_len = png_check_keyword(png_ptr, spalette->name, new_name);
 
@@ -1537,9 +1550,9 @@ png_write_mDCV_fixed(png_struct *png_ptr,
 #ifdef PNG_WRITE_eXIf_SUPPORTED
 /* Write the Exif data */
 void /* PRIVATE */
-png_write_eXIf(png_struct *png_ptr, png_byte *exif, int num_exif)
+png_write_eXIf(png_struct *png_ptr, png_byte *exif, png_uint_32 num_exif)
 {
-   int i;
+   png_uint_32 i;
    png_byte buf[1];
 
    png_debug(1, "in png_write_eXIf");
