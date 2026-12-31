@@ -328,6 +328,12 @@ png_set_eXIf_1(const png_struct *png_ptr, png_info *info_ptr,
        exif == NULL)
       return;
 
+   if (num_exif == 0 || num_exif > PNG_UINT_31_MAX)
+   {
+      png_app_error(png_ptr, "png_set_eXIf_1: invalid length");
+      return;
+   }
+
    new_exif = png_voidcast(png_byte *, png_malloc_warn(png_ptr, num_exif));
 
    if (new_exif == NULL)

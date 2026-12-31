@@ -3115,6 +3115,9 @@ row transformations have already been set up from the old values.
 
     exif           - Exif profile (array of png_byte)
                      (PNG_INFO_eXIf)
+    num_exif       - length of exif, between 1 and
+                     2^31-1; png_set_eXIf_1() rejects
+                     any other value
 
     png_set_hIST(png_ptr, info_ptr, hist);
 
