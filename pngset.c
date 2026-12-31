@@ -1183,8 +1183,14 @@ png_set_tRNS(png_struct *png_ptr, png_info *info_ptr,
    png_debug1(1, "in %s storage function", "tRNS");
 
    if (png_ptr == NULL || info_ptr == NULL)
-
       return;
+
+   if (num_trans < 0 || num_trans > PNG_MAX_PALETTE_LENGTH ||
+       (trans_alpha != NULL && num_trans == 0))
+   {
+      png_app_error(png_ptr, "png_set_tRNS: invalid num_trans");
+      return;
+   }
 
    if (trans_alpha != NULL)
    {
@@ -1227,11 +1233,12 @@ png_set_tRNS(png_struct *png_ptr, png_info *info_ptr,
               png_malloc(png_ptr, PNG_MAX_PALETTE_LENGTH));
           memset(png_ptr->trans_alpha, 0xff, PNG_MAX_PALETTE_LENGTH);
           memcpy(png_ptr->trans_alpha, trans_alpha, (size_t)num_trans);
-       }
-       else
-       {
-          png_free(png_ptr, png_ptr->trans_alpha);
-          png_ptr->trans_alpha = NULL;
+
+          /* The read transformations index png_ptr->trans_alpha up to
+           * png_ptr->num_trans, so keep the two in step.
+           */
+          if ((png_ptr->mode & PNG_IS_READ_STRUCT) != 0)
+             png_ptr->num_trans = (png_uint_16)num_trans;
        }
    }
 

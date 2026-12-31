@@ -3098,6 +3098,9 @@ width, height, bit_depth, and color_type must be the same in each call.
 
     num_trans      - number of transparent entries
                      (PNG_INFO_tRNS)
+                     must be between 0 and 256, and at
+                     least 1 if trans_alpha is not NULL;
+                     png_set_tRNS() rejects any other values
 
     trans_color    - graylevel or color sample values
                      (in order red, green, blue) of the
