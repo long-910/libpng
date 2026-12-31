@@ -756,6 +756,18 @@ png_set_PLTE(png_struct *png_ptr, png_info *info_ptr,
    if (png_ptr == NULL || info_ptr == NULL)
       return;
 
+#ifdef PNG_READ_SUPPORTED
+   /* The row transformations are set up from png_struct; changing it now
+    * would leave them out of step with the rows still to be read.
+    */
+   if ((png_ptr->mode & PNG_IS_READ_STRUCT) != 0 &&
+       (png_ptr->flags & PNG_FLAG_ROW_INIT) != 0)
+   {
+      png_app_error(png_ptr, "png_set_PLTE: invalid after reading has started");
+      return;
+   }
+#endif
+
    max_palette_length = (info_ptr->color_type == PNG_COLOR_TYPE_PALETTE) ?
       (1 << info_ptr->bit_depth) : PNG_MAX_PALETTE_LENGTH;
 
@@ -1191,6 +1203,18 @@ png_set_tRNS(png_struct *png_ptr, png_info *info_ptr,
       png_app_error(png_ptr, "png_set_tRNS: invalid num_trans");
       return;
    }
+
+#ifdef PNG_READ_SUPPORTED
+   /* The row transformations are set up from png_struct; changing it now
+    * would leave them out of step with the rows still to be read.
+    */
+   if ((png_ptr->mode & PNG_IS_READ_STRUCT) != 0 &&
+       (png_ptr->flags & PNG_FLAG_ROW_INIT) != 0)
+   {
+      png_app_error(png_ptr, "png_set_tRNS: invalid after reading has started");
+      return;
+   }
+#endif
 
    if (trans_alpha != NULL)
    {

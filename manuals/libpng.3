@@ -3511,6 +3511,10 @@ width, height, bit_depth, and color_type must be the same in each call.
                      (array of png_color)
     num_palette    - number of entries in the palette
 
+On a read struct, png_set_PLTE() and png_set_tRNS() are rejected
+after png_start_read_image() or png_read_update_info(), because the
+row transformations have already been set up from the old values.
+
 
     png_set_gAMA(png_ptr, info_ptr, file_gamma);
     png_set_gAMA_fixed(png_ptr, info_ptr, int_file_gamma);
