@@ -1104,6 +1104,14 @@ PNG_INTERNAL_FUNCTION(void, png_write_sRGB,
    PNG_EMPTY);
 #endif
 
+#ifdef PNG_STORE_UNKNOWN_CHUNKS_SUPPORTED
+/* Returns 1 if the name is four ASCII letters and, on a write struct, is not
+ * one of the critical chunks that libpng always writes itself.
+ */
+PNG_INTERNAL_FUNCTION(int, png_unknown_chunk_name_ok,
+   (const png_struct *png_ptr, const png_byte *name), PNG_EMPTY);
+#endif
+
 #ifdef PNG_WRITE_eXIf_SUPPORTED
 PNG_INTERNAL_FUNCTION(void, png_write_eXIf,
    (png_struct *png_ptr, png_byte *exif, png_uint_32 num_exif),

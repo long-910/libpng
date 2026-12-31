@@ -3734,7 +3734,9 @@ row transformations have already been set up from the old values.
 
     unknowns          - array of png_unknown_chunk
                         structures holding unknown chunks
-    unknowns[i].name  - name of unknown chunk
+    unknowns[i].name  - name of unknown chunk; four ASCII
+                        letters, and on write not IHDR,
+                        PLTE, IDAT or IEND
     unknowns[i].data  - data of unknown chunk
     unknowns[i].size  - size of unknown chunk's data
     unknowns[i].location - position to write chunk in file

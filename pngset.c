@@ -1558,6 +1558,35 @@ png_set_first_frame_is_hidden(png_struct *png_ptr, png_info *info_ptr,
 #endif /* PNG_APNG_SUPPORTED */
 
 #ifdef PNG_STORE_UNKNOWN_CHUNKS_SUPPORTED
+int /* PRIVATE */
+png_unknown_chunk_name_ok(const png_struct *png_ptr, const png_byte *name)
+{
+   int i;
+   png_uint_32 chunk_name;
+
+   for (i = 0; i < 4; ++i)
+   {
+      png_byte c = name[i];
+
+      if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122)))
+         return 0;
+   }
+
+   /* On read, an application may ask to keep IDAT (and in principle the other
+    * critical chunks) as unknown chunks; only writing them is a problem.
+    */
+   if ((png_ptr->mode & PNG_IS_READ_STRUCT) != 0)
+      return 1;
+
+   chunk_name = PNG_CHUNK_FROM_STRING(name);
+
+   if (chunk_name == png_IHDR || chunk_name == png_PLTE ||
+       chunk_name == png_IDAT || chunk_name == png_IEND)
+      return 0;
+
+   return 1;
+}
+
 static png_byte
 check_location(const png_struct *png_ptr, int location)
 {
@@ -1662,6 +1691,12 @@ png_set_unknown_chunks(const png_struct *png_ptr,
     */
    for (; num_unknowns > 0; --num_unknowns, ++unknowns)
    {
+      if (png_unknown_chunk_name_ok(png_ptr, unknowns->name) == 0)
+      {
+         png_app_error(png_ptr, "png_set_unknown_chunks: invalid chunk name");
+         continue;
+      }
+
       memcpy(np->name, unknowns->name, (sizeof np->name));
       np->name[(sizeof np->name)-1] = '\0';
       np->location = check_location(png_ptr, unknowns->location);

@@ -38,7 +38,18 @@ write_unknown_chunks(png_struct *png_ptr, const png_info *info_ptr,
           * just write the chunks the application has set.
           */
 #ifdef PNG_SET_UNKNOWN_CHUNKS_SUPPORTED
-         int keep = png_handle_as_unknown(png_ptr, up->name);
+         int keep;
+
+         /* png_set_unknown_chunks checks this too, but the application
+          * can also edit the array that png_get_unknown_chunks returns.
+          */
+         if (png_unknown_chunk_name_ok(png_ptr, up->name) == 0)
+         {
+            png_warning(png_ptr, "Skipping unknown chunk with invalid name");
+            continue;
+         }
+
+         keep = png_handle_as_unknown(png_ptr, up->name);
 
          /* NOTE: this code is radically different from the read side in the
           * matter of handling an ancillary unknown chunk.  In the read side
