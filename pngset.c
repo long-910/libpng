@@ -1351,12 +1351,18 @@ png_set_sPLT(const png_struct *png_ptr,
 
    np += info_ptr->splt_palettes_num;
 
-   do
+   /* The input pointer advances on every iteration, including those that
+    * skip an invalid entry; the output pointer and count advance only when
+    * an entry is stored.
+    */
+   for (; nentries > 0; --nentries, ++entries)
    {
       size_t length;
 
       /* Skip invalid input entries */
-      if (entries->name == NULL || entries->entries == NULL)
+      if (entries->name == NULL || entries->entries == NULL ||
+          entries->nentries <= 0 ||
+          (entries->depth != 8 && entries->depth != 16))
       {
          /* png_handle_sPLT doesn't do this, so this is an app error */
          png_app_error(png_ptr, "png_set_sPLT: invalid sPLT");
@@ -1404,9 +1410,7 @@ png_set_sPLT(const png_struct *png_ptr,
       info_ptr->valid |= PNG_INFO_sPLT;
       ++(info_ptr->splt_palettes_num);
       ++np;
-      ++entries;
    }
-   while (--nentries);
 
    png_free(png_ptr, old_spalettes);
 

@@ -3680,7 +3680,10 @@ row transformations have already been set up from the old values.
 
     palette_ptr    - array of png_sPLT_struct structures
                      to be added to the list of palettes
-                     in the info structure.
+                     in the info structure; an entry
+                     with a NULL name or entries, no
+                     entries, or a depth other than 8 or
+                     16 is rejected and skipped.
     num_spalettes  - number of palette structures to be
                      added.
 
