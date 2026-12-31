@@ -1138,6 +1138,52 @@ test_setters_after_row_init(void)
 }
 #endif /* PNG_tRNS_SUPPORTED */
 
+#ifdef PNG_eXIf_SUPPORTED
+/* Test: png_set_eXIf_1 rejects an empty profile. */
+static int
+test_exif_arguments(void)
+{
+   png_structp png_ptr;
+   png_infop info_ptr;
+   png_byte exif[2] = { 'M', 'M' };
+   png_bytep got = NULL;
+   png_uint_32 num = 0;
+   int result = 0;
+
+   png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
+       NULL, arg_error, arg_warning);
+   if (png_ptr == NULL)
+      return 1;
+   info_ptr = png_create_info_struct(png_ptr);
+   if (info_ptr == NULL || setjmp(png_jmpbuf(png_ptr)))
+   {
+      png_destroy_write_struct(&png_ptr, &info_ptr);
+      return 1;
+   }
+#ifdef PNG_BENIGN_ERRORS_SUPPORTED
+   png_set_benign_errors(png_ptr, 1);
+#endif
+
+   arg_warnings = 0;
+   png_set_eXIf_1(png_ptr, info_ptr, 0, exif);
+   if (arg_warnings != 1 || png_get_eXIf_1(png_ptr, info_ptr, &num, &got))
+   {
+      fprintf(stderr, "pnggetset: png_set_eXIf_1 accepted length 0\n");
+      result = 1;
+   }
+
+   png_set_eXIf_1(png_ptr, info_ptr, 2, exif);
+   if (!png_get_eXIf_1(png_ptr, info_ptr, &num, &got) || num != 2)
+   {
+      fprintf(stderr, "pnggetset: png_set_eXIf_1 rejected length 2\n");
+      result = 1;
+   }
+
+   png_destroy_write_struct(&png_ptr, &info_ptr);
+   return result;
+}
+#endif /* PNG_eXIf_SUPPORTED */
+
 int
 main(void)
 {
@@ -1251,6 +1297,18 @@ main(void)
    printf("Testing PLTE/tRNS setters after row setup... ");
    fflush(stdout);
    if (test_setters_after_row_init() != 0)
+   {
+      printf("FAIL\n");
+      result = 1;
+   }
+   else
+      printf("PASS\n");
+#endif
+
+#ifdef PNG_eXIf_SUPPORTED
+   printf("Testing png_set_eXIf_1 argument checks... ");
+   fflush(stdout);
+   if (test_exif_arguments() != 0)
    {
       printf("FAIL\n");
       result = 1;
