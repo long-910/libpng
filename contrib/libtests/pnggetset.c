@@ -1242,6 +1242,95 @@ test_splt_arguments(void)
 }
 #endif /* PNG_sPLT_SUPPORTED */
 
+#ifdef PNG_STORE_UNKNOWN_CHUNKS_SUPPORTED
+/* Test: png_set_unknown_chunks rejects invalid names, and critical names on
+ * a write struct, but a read struct keeps IDAT.
+ */
+static int
+test_unknown_names(void)
+{
+   static const char *const names[] =
+      { "teSt", "IEND", "IDAT", "ab1d", "a b ", "vpAg" };
+   static const int valid[] = { 1, 0, 0, 0, 0, 1 };
+   png_structp png_ptr;
+   png_infop info_ptr;
+   png_unknown_chunk u;
+   png_unknown_chunk *got = NULL;
+   png_byte data[1] = { 0 };
+   int i, stored = 0, n;
+   int result = 0;
+
+   png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
+       NULL, arg_error, arg_warning);
+   if (png_ptr == NULL)
+      return 1;
+   info_ptr = png_create_info_struct(png_ptr);
+   if (info_ptr == NULL || setjmp(png_jmpbuf(png_ptr)))
+   {
+      png_destroy_write_struct(&png_ptr, &info_ptr);
+      return 1;
+   }
+#ifdef PNG_BENIGN_ERRORS_SUPPORTED
+   png_set_benign_errors(png_ptr, 1);
+#endif
+
+   for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++)
+   {
+      memset(&u, 0, sizeof u);
+      memcpy(u.name, names[i], 5);
+      u.data = data;
+      u.size = 1;
+      u.location = PNG_HAVE_IHDR;
+
+      arg_warnings = 0;
+      png_set_unknown_chunks(png_ptr, info_ptr, &u, 1);
+      n = png_get_unknown_chunks(png_ptr, info_ptr, &got);
+
+      if ((n == stored + 1) != (valid[i] != 0) ||
+          (arg_warnings != 0) == (valid[i] != 0))
+      {
+         fprintf(stderr, "pnggetset: png_set_unknown_chunks(\"%s\") %s\n",
+             names[i], valid[i] ? "rejected a valid name" :
+                 "accepted an invalid name");
+         result = 1;
+      }
+      stored = n;
+   }
+
+   png_destroy_write_struct(&png_ptr, &info_ptr);
+
+#ifdef PNG_READ_SUPPORTED
+   /* A read struct keeps IDAT if the application asks for it. */
+   png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING,
+       NULL, arg_error, arg_warning);
+   if (png_ptr == NULL)
+      return 1;
+   info_ptr = png_create_info_struct(png_ptr);
+   if (info_ptr == NULL || setjmp(png_jmpbuf(png_ptr)))
+   {
+      fprintf(stderr, "pnggetset: read struct rejected an IDAT unknown chunk\n");
+      png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+      return 1;
+   }
+   memset(&u, 0, sizeof u);
+   memcpy(u.name, "IDAT", 5);
+   u.data = data;
+   u.size = 1;
+   u.location = PNG_HAVE_IHDR;
+   arg_warnings = 0;
+   png_set_unknown_chunks(png_ptr, info_ptr, &u, 1);
+   if (arg_warnings != 0 || png_get_unknown_chunks(png_ptr, info_ptr, &got) != 1)
+   {
+      fprintf(stderr, "pnggetset: read struct did not keep IDAT\n");
+      result = 1;
+   }
+   png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+#endif
+
+   return result;
+}
+#endif /* PNG_STORE_UNKNOWN_CHUNKS_SUPPORTED */
+
 int
 main(void)
 {
@@ -1379,6 +1468,18 @@ main(void)
    printf("Testing png_set_sPLT invalid entries... ");
    fflush(stdout);
    if (test_splt_arguments() != 0)
+   {
+      printf("FAIL\n");
+      result = 1;
+   }
+   else
+      printf("PASS\n");
+#endif
+
+#ifdef PNG_STORE_UNKNOWN_CHUNKS_SUPPORTED
+   printf("Testing png_set_unknown_chunks name checks... ");
+   fflush(stdout);
+   if (test_unknown_names() != 0)
    {
       printf("FAIL\n");
       result = 1;
