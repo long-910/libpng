@@ -1049,6 +1049,95 @@ test_trns_arguments(void)
 }
 #endif /* PNG_tRNS_SUPPORTED */
 
+#ifdef PNG_tRNS_SUPPORTED
+/* Test: png_set_PLTE and png_set_tRNS are refused on a read struct after
+ * png_read_update_info.
+ */
+static int
+test_setters_after_row_init(void)
+{
+   png_structp png_ptr;
+   png_infop info_ptr;
+   mem_buf mb;
+   png_color palette[4];
+   png_byte alpha[4] = { 0, 64, 128, 255 };
+   png_byte row[1] = { 0x1b };
+   png_bytep got_alpha = NULL;
+   png_color_16p got_color = NULL;
+   png_colorp got_palette = NULL;
+   int num_trans = -1, num_palette = -1, num_trans0, num_palette0;
+   int result = 0;
+
+   memset(palette, 0x33, sizeof palette);
+   mb.len = mb.pos = 0;
+
+   /* Write a 4x1 2-bit palette image with a tRNS chunk. */
+   png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
+       NULL, arg_error, arg_warning);
+   if (png_ptr == NULL)
+      return 1;
+   info_ptr = png_create_info_struct(png_ptr);
+   if (info_ptr == NULL || setjmp(png_jmpbuf(png_ptr)))
+   {
+      png_destroy_write_struct(&png_ptr, &info_ptr);
+      return 1;
+   }
+   png_set_write_fn(png_ptr, &mb, mem_write, mem_flush);
+   png_set_IHDR(png_ptr, info_ptr, 4, 1, 2, PNG_COLOR_TYPE_PALETTE,
+       PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_BASE, PNG_FILTER_TYPE_BASE);
+   png_set_PLTE(png_ptr, info_ptr, palette, 4);
+   png_set_tRNS(png_ptr, info_ptr, alpha, 4, NULL);
+   png_write_info(png_ptr, info_ptr);
+   png_write_row(png_ptr, row);
+   png_write_end(png_ptr, info_ptr);
+   png_destroy_write_struct(&png_ptr, &info_ptr);
+
+   /* Read it back and try to change PLTE and tRNS after the row setup. */
+   png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING,
+       NULL, arg_error, arg_warning);
+   if (png_ptr == NULL)
+      return 1;
+   info_ptr = png_create_info_struct(png_ptr);
+   if (info_ptr == NULL || setjmp(png_jmpbuf(png_ptr)))
+   {
+      fprintf(stderr, "pnggetset: libpng error after row setup\n");
+      png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+      return 1;
+   }
+#ifdef PNG_BENIGN_ERRORS_SUPPORTED
+   png_set_benign_errors(png_ptr, 1);
+#endif
+   png_set_read_fn(png_ptr, &mb, mem_read);
+   png_read_info(png_ptr, info_ptr);
+   png_set_palette_to_rgb(png_ptr);
+   png_read_update_info(png_ptr, info_ptr);
+
+   /* png_read_update_info rewrites info_ptr for the output format. */
+   png_get_tRNS(png_ptr, info_ptr, &got_alpha, &num_trans, &got_color);
+   png_get_PLTE(png_ptr, info_ptr, &got_palette, &num_palette);
+   num_trans0 = num_trans;
+   num_palette0 = num_palette;
+
+   arg_warnings = 0;
+   png_set_tRNS(png_ptr, info_ptr, alpha, 1, NULL);
+   png_set_PLTE(png_ptr, info_ptr, palette, 2);
+
+   num_trans = num_palette = -1;
+   png_get_tRNS(png_ptr, info_ptr, &got_alpha, &num_trans, &got_color);
+   png_get_PLTE(png_ptr, info_ptr, &got_palette, &num_palette);
+
+   if (arg_warnings != 2 || num_trans != num_trans0 ||
+       num_palette != num_palette0)
+   {
+      fprintf(stderr, "pnggetset: PLTE/tRNS changed after row setup\n");
+      result = 1;
+   }
+
+   png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+   return result;
+}
+#endif /* PNG_tRNS_SUPPORTED */
+
 int
 main(void)
 {
@@ -1150,6 +1239,18 @@ main(void)
    printf("Testing png_set_tRNS argument checks... ");
    fflush(stdout);
    if (test_trns_arguments() != 0)
+   {
+      printf("FAIL\n");
+      result = 1;
+   }
+   else
+      printf("PASS\n");
+#endif
+
+#ifdef PNG_tRNS_SUPPORTED
+   printf("Testing PLTE/tRNS setters after row setup... ");
+   fflush(stdout);
+   if (test_setters_after_row_init() != 0)
    {
       printf("FAIL\n");
       result = 1;
