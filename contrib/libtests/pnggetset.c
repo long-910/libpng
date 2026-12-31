@@ -1184,6 +1184,64 @@ test_exif_arguments(void)
 }
 #endif /* PNG_eXIf_SUPPORTED */
 
+#ifdef PNG_sPLT_SUPPORTED
+/* Test: png_set_sPLT skips invalid entries and keeps the valid ones. */
+static int
+test_splt_arguments(void)
+{
+   png_structp png_ptr;
+   png_infop info_ptr;
+   png_sPLT_entry ent[2];
+   png_sPLT_t in[4];
+   png_sPLT_t *got = NULL;
+   int n;
+   int result = 0;
+
+   memset(ent, 0, sizeof ent);
+   memset(in, 0, sizeof in);
+   in[0].name = NULL;               /* invalid: no name */
+   in[1].name = (char *)"one";
+   in[2].name = (char *)"depth4"; /* invalid: depth */
+   in[3].name = (char *)"two";
+   for (n = 0; n < 4; n++)
+   {
+      in[n].depth = 8;
+      in[n].entries = ent;
+      in[n].nentries = 2;
+   }
+   in[2].depth = 4;
+
+   png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
+       NULL, arg_error, arg_warning);
+   if (png_ptr == NULL)
+      return 1;
+   info_ptr = png_create_info_struct(png_ptr);
+   if (info_ptr == NULL || setjmp(png_jmpbuf(png_ptr)))
+   {
+      png_destroy_write_struct(&png_ptr, &info_ptr);
+      return 1;
+   }
+#ifdef PNG_BENIGN_ERRORS_SUPPORTED
+   png_set_benign_errors(png_ptr, 1);
+#endif
+
+   arg_warnings = 0;
+   png_set_sPLT(png_ptr, info_ptr, in, 4);
+   n = png_get_sPLT(png_ptr, info_ptr, &got);
+
+   if (arg_warnings != 2 || n != 2 || got == NULL ||
+       strcmp(got[0].name, "one") != 0 || strcmp(got[1].name, "two") != 0)
+   {
+      fprintf(stderr, "pnggetset: png_set_sPLT stored %d entries, "
+          "with %d warnings; expected 2 and 2\n", n, arg_warnings);
+      result = 1;
+   }
+
+   png_destroy_write_struct(&png_ptr, &info_ptr);
+   return result;
+}
+#endif /* PNG_sPLT_SUPPORTED */
+
 int
 main(void)
 {
@@ -1309,6 +1367,18 @@ main(void)
    printf("Testing png_set_eXIf_1 argument checks... ");
    fflush(stdout);
    if (test_exif_arguments() != 0)
+   {
+      printf("FAIL\n");
+      result = 1;
+   }
+   else
+      printf("PASS\n");
+#endif
+
+#ifdef PNG_sPLT_SUPPORTED
+   printf("Testing png_set_sPLT invalid entries... ");
+   fflush(stdout);
+   if (test_splt_arguments() != 0)
    {
       printf("FAIL\n");
       result = 1;
